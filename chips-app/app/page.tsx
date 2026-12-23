@@ -218,9 +218,9 @@ export default function Home() {
           </div>
 
           <section className="chip-legend" aria-label="칩 금액 안내">
-            <div className="chip-item"><img src="public/chip-blue.svg" alt="" /><strong>100</strong></div>
-            <div className="chip-item"><img src="public/chip-red.svg" alt="" /><strong>1,000</strong></div>
-            <div className="chip-item"><img src="public/chip-dark.svg" alt="" /><strong>10,000</strong></div>
+            <div className="chip-item"><img src="/chip-blue.svg" alt="" /><strong>100</strong></div>
+            <div className="chip-item"><img src="/chip-red.svg" alt="" /><strong>1,000</strong></div>
+            <div className="chip-item"><img src="/chip-dark.svg" alt="" /><strong>10,000</strong></div>
           </section>
         </main>
         <div className="home-indicator"><span></span></div>
