@@ -1,34 +1,28 @@
 import { MongoClient, type Db } from "mongodb";
 
-const uri = process.env.MONGODB_URI;
-
-if (!uri) {
-  throw new Error(
-    "MONGODB_URI 환경변수가 설정되지 않았습니다. chips-app/.env.local 을 확인하세요.",
-  );
-}
-
-const dbName = process.env.MONGODB_DB ?? "holdem";
-
 declare global {
+  // 개발 중 핫 리로드나 서버리스 재사용 시 커넥션을 재사용하기 위한 전역 캐시
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
-let clientPromise: Promise<MongoClient>;
+function getClientPromise(): Promise<MongoClient> {
+  const uri = process.env.MONGODB_URI;
 
-if (process.env.NODE_ENV === "development") {
-  // 개발 중 핫 리로드마다 새 커넥션이 생성되지 않도록 전역에 캐시합니다.
+  if (!uri) {
+    throw new Error(
+      "MONGODB_URI 환경변수가 설정되지 않았습니다. chips-app/.env.local 또는 배포 환경(Vercel) 환경변수를 확인하세요.",
+    );
+  }
+
   if (!global._mongoClientPromise) {
     global._mongoClientPromise = new MongoClient(uri).connect();
   }
-  clientPromise = global._mongoClientPromise;
-} else {
-  clientPromise = new MongoClient(uri).connect();
+
+  return global._mongoClientPromise;
 }
 
-export default clientPromise;
-
 export async function getDb(): Promise<Db> {
-  const client = await clientPromise;
+  const client = await getClientPromise();
+  const dbName = process.env.MONGODB_DB ?? "holdem";
   return client.db(dbName);
 }
