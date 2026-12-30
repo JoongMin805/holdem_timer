@@ -23,6 +23,6 @@ function getClientPromise(): Promise<MongoClient> {
 
 export async function getDb(): Promise<Db> {
   const client = await getClientPromise();
-  const dbName = process.env.MONGODB_DB ?? "holdem";
+  const dbName = process.env.MONGODB_DB ?? "members";
   return client.db(dbName);
 }
