@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
+import chipLevels from "./chip.json";
+
 const LEVEL_SECONDS = 10 * 60; // 10분
 
 const PLAY_ICON = <path d="m8 5 12 7-12 7V5Z" />;
 const PAUSE_ICON = <path d="M8 5h3v14H8zM13 5h3v14h-3z" />;
 
 export default function Home() {
-  const [baseBlind, setBaseBlind] = useState(100);
+  const router = useRouter();
   const [level, setLevel] = useState(1);
   const [remaining, setRemaining] = useState(LEVEL_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
@@ -100,8 +104,7 @@ export default function Home() {
 
       if (remainingRef.current <= 0) {
         remainingRef.current = LEVEL_SECONDS;
-        setBaseBlind((prev) => prev * 2);
-        setLevel((prev) => prev + 1);
+        setLevel((prev) => Math.min(prev + 1, chipLevels.length));
       }
 
       setRemaining(remainingRef.current);
@@ -136,32 +139,22 @@ export default function Home() {
   const handleReset = () => {
     setIsRunning(false);
     stopCount();
-    setBaseBlind(100);
     setLevel(1);
     resetRemaining(LEVEL_SECONDS);
-  };
-
-  const handleChips = () => {
-    const input = window.prompt("기본 블라인드(100)를 입력하세요.", String(baseBlind));
-    if (input === null) return;
-
-    const value = Number(input.replace(/,/g, "").trim());
-    if (!Number.isSafeInteger(value) || value <= 0) {
-      window.alert("1 이상의 정수를 입력해 주세요.");
-      return;
-    }
-
-    setBaseBlind(value);
   };
 
   const timerText = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(
     remaining % 60,
   ).padStart(2, "0")}`;
 
-  const smallBlind = baseBlind.toLocaleString("ko-KR");
-  const bigBlind = (baseBlind * 2).toLocaleString("ko-KR");
-  const nextSmallBlind = (baseBlind * 2).toLocaleString("ko-KR");
-  const nextBigBlind = (baseBlind * 4).toLocaleString("ko-KR");
+  const index = Math.min(level, chipLevels.length) - 1;
+  const currentChips = chipLevels[index];
+  const nextChips = chipLevels[index + 1] ?? currentChips;
+
+  const smallBlind = currentChips.small.toLocaleString("ko-KR");
+  const bigBlind = currentChips.big.toLocaleString("ko-KR");
+  const nextSmallBlind = nextChips.small.toLocaleString("ko-KR");
+  const nextBigBlind = nextChips.big.toLocaleString("ko-KR");
 
   return (
     <div>
@@ -172,6 +165,9 @@ export default function Home() {
             <button className="ranking" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5m-4 2h8m-7-2h6" /></svg>
               순위표
+            </button>
+            <button className="ranking" type="button" onClick={() => router.push("/memberList")}>
+              멤버
             </button>
             <button className="profile" type="button" aria-label="프로필">B</button>
           </div>
@@ -201,7 +197,6 @@ export default function Home() {
           <div className="next-blinds">NEXT · <span className="next-blind-small">{nextSmallBlind}</span> / <span className="next-blind-big">{nextBigBlind}</span></div>
 
           <div>
-            <button className="chips-btn" type="button" onClick={handleChips}>Chips</button>
             <button className="reset-btn" type="button" onClick={handleReset}>Reset</button>
           </div>
 

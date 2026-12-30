@@ -1,0 +1,11 @@
+[
+  { "name": "1st", "small": 100, "big": 200 },
+  { "name": "2nd", "small": 200, "big": 400 },
+  { "name": "3rd", "small": 300, "big": 600 },
+  { "name": "4th", "small": 500, "big": 1000 },
+  { "name": "5th", "small": 1500, "big": 3000 },
+  { "name": "6th", "small": 2000, "big": 4000 },
+  { "name": "7th", "small": 3000, "big": 6000 },
+  { "name": "8th", "small": 4000, "big": 8000 },
+  { "name": "9th", "small": 5000, "big": 10000 }
+]
