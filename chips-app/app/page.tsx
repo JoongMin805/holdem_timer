@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -10,90 +10,16 @@ const LEVEL_SECONDS = 10 * 60; // 10분
 
 const PLAY_ICON = <path d="m8 5 12 7-12 7V5Z" />;
 const PAUSE_ICON = <path d="M8 5h3v14H8zM13 5h3v14h-3z" />;
+const COUNTDOWN_AUDIO_SRC = "/3-second-countdown-full.wav";
 
 export default function Home() {
   const router = useRouter();
   const [level, setLevel] = useState(1);
   const [remaining, setRemaining] = useState(LEVEL_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
-  const [countdown, setCountdown] = useState<number | "시작!" | null>(null);
 
   const remainingRef = useRef(LEVEL_SECONDS);
-  const countTimerRef = useRef<number | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-
-  // 알림음 생성
-  const playBeep = useCallback((frequency = 1000, duration = 150) => {
-    let context = audioContextRef.current;
-    if (!context) {
-      context = new AudioContext();
-      audioContextRef.current = context;
-    }
-
-    if (context.state === "suspended") {
-      context.resume();
-    }
-
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-
-    gain.gain.setValueAtTime(0.3, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-      0.001,
-      context.currentTime + duration / 1000,
-    );
-
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-
-    oscillator.start();
-    oscillator.stop(context.currentTime + duration / 1000);
-  }, []);
-
-  // 카운트다운 정지
-  const stopCount = useCallback(() => {
-    if (countTimerRef.current !== null) {
-      window.clearInterval(countTimerRef.current);
-      countTimerRef.current = null;
-    }
-    setCountdown(null);
-  }, []);
-
-  // 카운트다운 시작 (3 → 2 → 1 → "시작!") 후 레벨 타이머 시작
-  const startCount = useCallback(() => {
-    stopCount();
-
-    let value = 3;
-    setCountdown(value);
-
-    // 새로운 카운팅 시작 알림음
-    playBeep(1300, 200);
-
-    countTimerRef.current = window.setInterval(() => {
-      value -= 1;
-
-      if (value > 0) {
-        setCountdown(value);
-        playBeep(900, 150);
-      } else {
-        setCountdown("시작!");
-        playBeep(1600, 400);
-
-        if (countTimerRef.current !== null) {
-          window.clearInterval(countTimerRef.current);
-          countTimerRef.current = null;
-        }
-
-        window.setTimeout(() => {
-          setCountdown(null);
-          setIsRunning(true);
-        }, 600);
-      }
-    }, 1000);
-  }, [playBeep, stopCount]);
+  const countdownAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // 레벨 타이머 (10분마다 블라인드 2배, 레벨 +1)
   useEffect(() => {
@@ -113,14 +39,28 @@ export default function Home() {
     return () => window.clearInterval(id);
   }, [isRunning]);
 
-  // 언마운트 시 카운트다운 정리
+  // 레벨 종료 3초 전 카운트다운 시작 시 효과음 재생
   useEffect(() => {
-    return () => {
-      if (countTimerRef.current !== null) {
-        window.clearInterval(countTimerRef.current);
-      }
-    };
-  }, []);
+    if (!isRunning || remaining !== 3) return;
+
+    const audio = countdownAudioRef.current ?? new Audio(COUNTDOWN_AUDIO_SRC);
+    countdownAudioRef.current = audio;
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      // 자동재생이 차단된 경우 무시
+    });
+  }, [remaining, isRunning]);
+
+  // 일시정지/리셋 시 재생 중인 카운트다운 효과음 중단
+  useEffect(() => {
+    if (isRunning) return;
+
+    const audio = countdownAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }, [isRunning]);
 
   const resetRemaining = (seconds: number) => {
     remainingRef.current = seconds;
@@ -128,17 +68,11 @@ export default function Home() {
   };
 
   const handlePlay = () => {
-    if (isRunning) {
-      setIsRunning(false);
-      return;
-    }
-    if (countdown !== null) return;
-    startCount();
+    setIsRunning((prev) => !prev);
   };
 
   const handleReset = () => {
     setIsRunning(false);
-    stopCount();
     setLevel(1);
     resetRemaining(LEVEL_SECONDS);
   };
@@ -146,6 +80,9 @@ export default function Home() {
   const timerText = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(
     remaining % 60,
   ).padStart(2, "0")}`;
+
+  // 레벨 종료 3초 전(3 → 2 → 1)에만 카운트다운을 표시
+  const countdown = isRunning && remaining > 0 && remaining <= 3 ? remaining : null;
 
   const index = Math.min(level, chipLevels.length) - 1;
   const currentChips = chipLevels[index];
