@@ -6,8 +6,12 @@ import "react-datepicker/dist/react-datepicker.css";
 
 type Row = { id: number; value: string };
 
+const formatDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
 export default function MemberRegist() {
   const [mounted, setMounted] = useState(false);
+  const [name, setName] = useState("");
   const [joinDate, setJoinDate] = useState<Date | null>(null);
   const [rows, setRows] = useState<Row[]>([{ id: 1, value: "" }]);
   const nextIdRef = useRef(2);
@@ -31,11 +35,39 @@ export default function MemberRegist() {
     });
   };
 
+  const handleSave = async () => {
+    const names = [name, ...rows.map((row) => row.value)];
+
+    try {
+      const res = await fetch("/api/members", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          names,
+          joinDate: joinDate ? formatDate(joinDate) : null,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        window.alert(data?.error ?? "저장에 실패했습니다.");
+        return;
+      }
+
+      window.alert(`${data.saved.length}명의 회원을 저장했습니다.`);
+      setName("");
+      setRows([{ id: nextIdRef.current++, value: "" }]);
+    } catch {
+      window.alert("저장 중 오류가 발생했습니다.");
+    }
+  };
+
   return (
     <div>
       <h1>Member Regist</h1>
       <div>
-        <div><span>Member Name : </span><div><input type="text" /></div></div>
+        <div><span>Member Name : </span><div><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></div></div>
         <div>
           <span>Join Date : </span>
           <div>
@@ -62,6 +94,11 @@ export default function MemberRegist() {
               </button>
             </div>
           ))}
+        </div>
+        <div>
+          <button className="btn" type="button" onClick={handleSave}>
+            저장
+          </button>
         </div>
       </div>
     </div>

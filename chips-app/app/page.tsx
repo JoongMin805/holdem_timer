@@ -170,6 +170,7 @@ export default function Home() {
               멤버
             </button>
             <button className="profile" type="button" aria-label="프로필">B</button>
+            <button className="total" type="button" aria-label="총합" onClick={() => router.push("/memberTotal")}>총합</button>
           </div>
         </header>
 
