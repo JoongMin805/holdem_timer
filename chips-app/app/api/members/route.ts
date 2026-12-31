@@ -2,67 +2,86 @@ import { connection, NextResponse } from "next/server";
 
 import { getDb } from "@/lib/mongodb";
 
-type MemberDoc = {
+type Player = {
   name: string;
-  joinDate: string | null;
   score: number;
+};
+
+type RecordDoc = {
+  date: string;
+  players: Player[];
 };
 
 export async function GET() {
   await connection();
 
   const db = await getDb();
-  const members = await db
-    .collection<MemberDoc>("members")
-    .find({}, { projection: { _id: 0, name: 1, joinDate: 1, score: 1 } })
-    .sort({ name: 1 })
+  const records = await db
+    .collection<RecordDoc>("members")
+    .find({}, { projection: { _id: 0, date: 1, players: 1 } })
+    .sort({ date: -1 })
     .toArray();
 
-  return NextResponse.json({ members });
+  const dated = records
+    .filter((record) => record.date && Array.isArray(record.players))
+    .map((record) => ({ date: record.date, players: record.players }));
+
+  // 날짜별로 저장된 점수를 이름 기준으로 합산해 회원 총 점수를 만듭니다.
+  const totals = new Map<string, number>();
+
+  for (const record of dated) {
+    for (const player of record.players) {
+      totals.set(player.name, (totals.get(player.name) ?? 0) + player.score);
+    }
+  }
+
+  const members = Array.from(totals, ([name, score]) => ({ name, score })).sort(
+    (a, b) => a.name.localeCompare(b.name, "ko"),
+  );
+
+  return NextResponse.json({ members, records: dated });
 }
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const names = body?.names;
 
-  if (!Array.isArray(names)) {
-    return NextResponse.json(
-      { error: "names 배열이 필요합니다." },
-      { status: 400 },
-    );
+  const date = typeof body?.date === "string" ? body.date : null;
+  const players = body?.players;
+
+  if (!date) {
+    return NextResponse.json({ error: "날짜가 필요합니다." }, { status: 400 });
   }
 
-  const cleaned = Array.from(
-    new Set(
-      names
-        .filter((name): name is string => typeof name === "string")
-        .map((name) => name.trim())
-        .filter((name) => name.length > 0),
-    ),
-  );
+  if (!Array.isArray(players)) {
+    return NextResponse.json({ error: "players 배열이 필요합니다." }, { status: 400 });
+  }
 
-  if (cleaned.length === 0) {
+  // 이름 기준 중복 제거 (뒤에 입력한 값 우선)
+  const cleaned = new Map<string, number>();
+
+  for (const player of players) {
+    const name = typeof player?.name === "string" ? player.name.trim() : "";
+    if (!name) continue;
+
+    const score = Number(player?.score);
+    cleaned.set(name, Number.isFinite(score) ? score : 0);
+  }
+
+  if (cleaned.size === 0) {
     return NextResponse.json({ error: "저장할 이름이 없습니다." }, { status: 400 });
   }
 
-  const joinDate = typeof body?.joinDate === "string" ? body.joinDate : null;
-
   const db = await getDb();
-  const collection = db.collection<MemberDoc>("members");
+  const collection = db.collection<RecordDoc>("members");
 
-  // 이름을 기준으로 없으면 추가, 있으면 가입일을 수정합니다. (점수는 최초 저장 시에만 0으로 초기화)
-  await Promise.all(
-    cleaned.map((name) =>
-      collection.updateOne(
-        { name },
-        {
-          $set: { name, joinDate },
-          $setOnInsert: { score: 0 },
-        },
-        { upsert: true },
-      ),
-    ),
+  // 해당 날짜의 참여자 목록을 폼 내용으로 교체합니다 (수정/삭제 반영).
+  const nextPlayers = Array.from(cleaned, ([name, score]) => ({ name, score }));
+
+  await collection.updateOne(
+    { date },
+    { $set: { date, players: nextPlayers } },
+    { upsert: true },
   );
 
-  return NextResponse.json({ saved: cleaned });
+  return NextResponse.json({ saved: nextPlayers.map((player) => player.name) });
 }

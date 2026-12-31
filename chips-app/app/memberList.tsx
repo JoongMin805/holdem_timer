@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Member = { name: string; joinDate: string | null; score: number };
+type Player = { name: string; score: number };
+type RecordItem = { date: string; players: Player[] };
 
 export default function MemberList() {
   const router = useRouter();
-  const [members, setMembers] = useState<Member[]>([]);
+  const [records, setRecords] = useState<RecordItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,10 +17,10 @@ export default function MemberList() {
     fetch("/api/members")
       .then((res) => res.json())
       .then((data) => {
-        if (active) setMembers(data.members ?? []);
+        if (active) setRecords(data.records ?? []);
       })
       .catch(() => {
-        if (active) setMembers([]);
+        if (active) setRecords([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -35,21 +36,41 @@ export default function MemberList() {
       <h1>Member List</h1>
       {loading ? (
         <p>불러오는 중...</p>
-      ) : members.length === 0 ? (
+      ) : records.length === 0 ? (
         <p>등록된 회원이 없습니다.</p>
       ) : (
-        <ul>
-          {members.map((member) => (
-            <li key={member.name}>
-              <span>{member.name}</span>
-              <span>점수 : {member.score}</span>
-            </li>
+        <div>
+          {records.map((record) => (
+            <div key={record.date}>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/memberRegist?date=${record.date}`)}
+                >
+                  <span>날짜: </span>
+                  <span>{record.date}</span>
+                </button>
+              </div>
+              <ul>
+                {record.players.map((player) => (
+                  <li key={player.name}>
+                    <span>{player.name}</span>
+                    <span>점수 : {player.score}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
         <button className="ranking" type="button" onClick={() => router.push("/memberRegist")}>
           회원 등록
         </button>
+        <div>
+          <button className="btn" type="button" onClick={() => router.push("/")}>
+            메인
+          </button>
+        </div>
     </div>
   );
 }
