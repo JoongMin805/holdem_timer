@@ -33,7 +33,7 @@ export default function MemberList() {
 
   return (
     <div>
-      <h1>Member List</h1>
+      <h1>Daily Score</h1>
       {loading ? (
         <p>불러오는 중...</p>
       ) : records.length === 0 ? (
@@ -64,7 +64,7 @@ export default function MemberList() {
         </div>
       )}
         <button className="ranking" type="button" onClick={() => router.push("/memberRegist")}>
-          회원 등록
+          점수 등록
         </button>
         <div>
           <button className="btn" type="button" onClick={() => router.push("/")}>

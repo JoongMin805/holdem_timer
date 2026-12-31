@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import chipLevels from "./chip.json";
 
-const LEVEL_SECONDS = 10 * 60; // 10분
+const DEFAULT_LEVEL_SECONDS = 10 * 60; // 10분
 
 const PLAY_ICON = <path d="m8 5 12 7-12 7V5Z" />;
 const PAUSE_ICON = <path d="M8 5h3v14H8zM13 5h3v14h-3z" />;
@@ -15,13 +15,28 @@ const COUNTDOWN_AUDIO_SRC = "/3-second-countdown-full.wav";
 export default function Home() {
   const router = useRouter();
   const [level, setLevel] = useState(1);
-  const [remaining, setRemaining] = useState(LEVEL_SECONDS);
+  const [remaining, setRemaining] = useState(DEFAULT_LEVEL_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [levelSeconds, setLevelSeconds] = useState(DEFAULT_LEVEL_SECONDS);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editMinutes, setEditMinutes] = useState(10);
+  const [editSeconds, setEditSeconds] = useState(0);
 
-  const remainingRef = useRef(LEVEL_SECONDS);
+  const remainingRef = useRef(DEFAULT_LEVEL_SECONDS);
+  const levelSecondsRef = useRef(DEFAULT_LEVEL_SECONDS);
+  const autoPlayRef = useRef(true);
   const countdownAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // 레벨 타이머 (10분마다 블라인드 2배, 레벨 +1)
+  useEffect(() => {
+    autoPlayRef.current = autoPlay;
+  }, [autoPlay]);
+
+  useEffect(() => {
+    levelSecondsRef.current = levelSeconds;
+  }, [levelSeconds]);
+
+  // 레벨 타이머 (레벨 시간마다 블라인드 2배, 레벨 +1)
   useEffect(() => {
     if (!isRunning) return;
 
@@ -29,8 +44,16 @@ export default function Home() {
       remainingRef.current -= 1;
 
       if (remainingRef.current <= 0) {
-        remainingRef.current = LEVEL_SECONDS;
-        setLevel((prev) => Math.min(prev + 1, chipLevels.length));
+        if (autoPlayRef.current) {
+          remainingRef.current = levelSecondsRef.current;
+          setLevel((prev) => Math.min(prev + 1, chipLevels.length));
+        } else {
+          // autoPlay 해제 시 다음 레벨로 넘어가지 않고 00:00에서 정지합니다.
+          remainingRef.current = 0;
+          setRemaining(0);
+          setIsRunning(false);
+          return;
+        }
       }
 
       setRemaining(remainingRef.current);
@@ -68,13 +91,67 @@ export default function Home() {
   };
 
   const handlePlay = () => {
+    // autoPlay 해제로 00:00에서 멈춘 뒤 재생하면 같은 레벨을 처음부터 다시 시작합니다.
+    if (!isRunning && remainingRef.current <= 0) {
+      resetRemaining(levelSecondsRef.current);
+    }
+
     setIsRunning((prev) => !prev);
   };
 
   const handleReset = () => {
     setIsRunning(false);
     setLevel(1);
-    resetRemaining(LEVEL_SECONDS);
+    resetRemaining(levelSecondsRef.current);
+  };
+
+  // 레벨 수동 조절 (1 ~ chipLevels.length(12))
+  const handleLevelUp = () => setLevel((prev) => Math.min(prev + 1, chipLevels.length));
+  const handleLevelDown = () => setLevel((prev) => Math.max(prev - 1, 1));
+
+  // 시간 조절 모달 (분/초)
+  const openModal = () => {
+    setEditMinutes(Math.floor(levelSeconds / 60));
+    setEditSeconds(levelSeconds % 60);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => setIsModalOpen(false);
+
+  const handleMinuteUp = () => setEditMinutes((prev) => prev + 1);
+  const handleMinuteDown = () => setEditMinutes((prev) => Math.max(0, prev - 1));
+
+  const handleSecondUp = () => {
+    if (editSeconds >= 59) {
+      setEditSeconds(0);
+      setEditMinutes((prev) => prev + 1);
+    } else {
+      setEditSeconds((prev) => prev + 1);
+    }
+  };
+
+  const handleSecondDown = () => {
+    if (editSeconds > 0) {
+      setEditSeconds((prev) => prev - 1);
+    } else if (editMinutes > 0) {
+      setEditMinutes((prev) => prev - 1);
+      setEditSeconds(59);
+    }
+  };
+
+  const handleApply = () => {
+    const total = editMinutes * 60 + editSeconds;
+
+    if (total <= 0) {
+      window.alert("시간을 1초 이상으로 설정하세요.");
+      return;
+    }
+
+    // 레벨 시간과 현재 남은 시간을 새로 설정한 값으로 변경합니다.
+    setLevelSeconds(total);
+    levelSecondsRef.current = total;
+    resetRemaining(total);
+    setIsModalOpen(false);
   };
 
   const timerText = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(
@@ -97,35 +174,33 @@ export default function Home() {
     <div>
       <div className="phone">
         <header className="topbar">
-          <h1>JM 홀덤</h1>
+          <h1>Holdem Timer</h1>
           <div className="top-actions">
             <button className="ranking" type="button" aria-label="총합 순위표" onClick={() => router.push("/memberTotal")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5m-4 2h8m-7-2h6" /></svg>
-              순위표
+              RANKING
             </button>
             <button className="ranking" type="button" onClick={() => router.push("/memberList")}>
-              멤버
+              SCORE
             </button>
-            <button className="profile" type="button" aria-label="프로필">B</button>
           </div>
         </header>
 
         <main className="timer-card">
           <section className="level-control" aria-label="레벨 선택">
-            <button className="level-arrow previous" type="button" aria-label="이전 레벨">
+            <button className="level-arrow previous" type="button" aria-label="이전 레벨" onClick={handleLevelDown}>
               <svg viewBox="0 0 24 24"><path d="M8 5 3 12l5 7V5Zm3 0v14l10-7-10-7Z"/></svg>
             </button>
             <div className="level">
               <span>LEVEL</span>
               <strong>{level}</strong>
             </div>
-            <button className="level-arrow next" type="button" aria-label="다음 레벨">
+            <button className="level-arrow next" type="button" aria-label="다음 레벨" onClick={handleLevelUp}>
               <svg viewBox="0 0 24 24"><path d="M16 5 21 12l-5 7V5Zm-3 0v14L3 12l10-7Z"/></svg>
             </button>
           </section>
 
           <section className="time-area">
-            <div className="timer">{timerText}</div>
+            <div className="timer" onClick={openModal} style={{ cursor: "pointer" }}>{timerText}</div>
             <div className="blinds-label">BLINDS</div>
             <div className="blinds"><span className="blind-small">{smallBlind}</span> / <span className="blind-big">{bigBlind}</span></div>
           </section>
@@ -146,7 +221,7 @@ export default function Home() {
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">{isRunning ? PAUSE_ICON : PLAY_ICON}</svg>
             </button>
-            {/* <button className="auto" type="button">AUTO</button> */}
+            <span className="toggle-check"><input type="checkbox" id="autoPlay" checked={autoPlay} onChange={(e) => setAutoPlay(e.target.checked)} /> <label htmlFor="autoPlay">AUTO</label></span>
           </div>
 
           <section className="chip-legend" aria-label="칩 금액 안내">
@@ -164,35 +239,35 @@ export default function Home() {
         </div>
       )}
 
-      <div className="modal-backdrop" id="modalBackdrop" hidden>
+      <div className="modal-backdrop" id="modalBackdrop" hidden={!isModalOpen}>
         <section className="time-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-          <button className="close-button" id="closeModal" aria-label="닫기">×</button>
+          <button className="close-button" id="closeModal" aria-label="닫기" onClick={closeModal}>×</button>
           <h1 className="modal-title" id="modalTitle">시간 조절</h1>
 
           <div className="time-picker" aria-label="시간 설정">
             <div className="time-unit">
-              <button className="adjust-button" id="minuteUp" aria-label="분 증가">+</button>
-              <output className="time-value" id="minuteValue">10</output>
-              <button className="adjust-button" id="minuteDown" aria-label="분 감소">−</button>
+              <button className="adjust-button" id="minuteUp" aria-label="분 증가" onClick={handleMinuteUp}>+</button>
+              <output className="time-value" id="minuteValue">{editMinutes}</output>
+              <button className="adjust-button" id="minuteDown" aria-label="분 감소" onClick={handleMinuteDown}>−</button>
               <span className="unit-label">분</span>
             </div>
 
             <div className="time-separator" aria-hidden="true">:</div>
 
             <div className="time-unit">
-              <button className="adjust-button" id="secondUp" aria-label="초 증가">+</button>
-              <output className="time-value" id="secondValue">00</output>
-              <button className="adjust-button" id="secondDown" aria-label="초 감소">−</button>
+              <button className="adjust-button" id="secondUp" aria-label="초 증가" onClick={handleSecondUp}>+</button>
+              <output className="time-value" id="secondValue">{String(editSeconds).padStart(2, "0")}</output>
+              <button className="adjust-button" id="secondDown" aria-label="초 감소" onClick={handleSecondDown}>−</button>
               <span className="unit-label">초</span>
             </div>
           </div>
 
           <div className="main-actions">
-            <button className="action-button cancel-button" id="cancelButton">취소</button>
-            <button className="action-button apply-button" id="applyButton">적용</button>
+            <button className="action-button cancel-button" id="cancelButton" onClick={closeModal}>취소</button>
+            <button className="action-button apply-button" id="applyButton" onClick={handleApply}>적용</button>
           </div>
 
-          <div className="bulk-section">
+          {/* <div className="bulk-section">
             <p className="bulk-title">전체 레벨 시간 일괄 변경</p>
             <div className="bulk-controls">
               <button className="adjust-button" id="bulkDown" aria-label="일괄 변경 분 감소">−</button>
@@ -203,7 +278,7 @@ export default function Home() {
               <button className="adjust-button" id="bulkUp" aria-label="일괄 변경 분 증가">+</button>
               <button className="bulk-apply" id="bulkApply">전체 적용</button>
             </div>
-          </div>
+          </div> */}
         </section>
       </div>
     </div>
