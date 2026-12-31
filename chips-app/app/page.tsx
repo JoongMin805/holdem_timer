@@ -99,7 +99,7 @@ export default function Home() {
         <header className="topbar">
           <h1>JM 홀덤</h1>
           <div className="top-actions">
-            <button className="ranking" type="button">
+            <button className="ranking" type="button" aria-label="총합 순위표" onClick={() => router.push("/memberTotal")}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5m-4 2h8m-7-2h6" /></svg>
               순위표
             </button>
@@ -107,7 +107,6 @@ export default function Home() {
               멤버
             </button>
             <button className="profile" type="button" aria-label="프로필">B</button>
-            <button className="total" type="button" aria-label="총합" onClick={() => router.push("/memberTotal")}>총합</button>
           </div>
         </header>
 
@@ -147,7 +146,7 @@ export default function Home() {
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">{isRunning ? PAUSE_ICON : PLAY_ICON}</svg>
             </button>
-            <button className="auto" type="button">AUTO</button>
+            {/* <button className="auto" type="button">AUTO</button> */}
           </div>
 
           <section className="chip-legend" aria-label="칩 금액 안내">
